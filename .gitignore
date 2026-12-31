@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.sqlite3
+
+# Secrets & local data
+.env
+backend/.env
+backend/data/
+
+# Personal resumes & build archives
+*.pdf
+*.docx
+*.zip
+
+# Node / Extension build
+extension/node_modules/
+extension/dist/
+*.log
+.DS_Store
