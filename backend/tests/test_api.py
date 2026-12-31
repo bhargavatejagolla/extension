@@ -13,7 +13,13 @@ os.environ["UPLOAD_DIR"] = str(Path(_TMP.name) / "resumes")
 os.environ["SUPABASE_URL"] = ""
 os.environ["SUPABASE_SECRET_KEY"] = ""
 
+from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
+
+settings.database_path = str(Path(_TMP.name) / "test_applypilot.db")
+settings.upload_dir = str(Path(_TMP.name) / "resumes")
+settings.supabase_url = ""
+settings.supabase_secret_key = ""
 
 
 def _make_sample_pdf_bytes() -> bytes:
