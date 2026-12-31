@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import base64
 from pathlib import Path
 import json
 import shutil
@@ -106,6 +107,11 @@ async def _load_default_resume_and_profile() -> tuple[str, dict | None]:
     finally:
         await conn.close()
 
+    if not raw_text and supabase_enabled():
+        r_rows = await supabase_select("ap_profile", "id=eq.2&select=profile_json")
+        if r_rows and isinstance(r_rows[0].get("profile_json"), dict):
+            raw_text = str(r_rows[0]["profile_json"].get("raw_text") or "")
+
     if profile is None and supabase_enabled():
         rows = await supabase_select("ap_profile", "id=eq.1&select=profile_json")
         if rows and isinstance(rows[0].get("profile_json"), dict):
@@ -191,6 +197,21 @@ async def upload_default_resume(file: UploadFile = File(...)):
     finally:
         await conn.close()
 
+    file_b64 = base64.b64encode(dest_path.read_bytes()).decode("ascii")
+    await sync_table_upsert(
+        "ap_profile",
+        {
+            "id": 2,
+            "profile_json": {
+                "filename": filename,
+                "file_type": suffix.lstrip("."),
+                "raw_text": raw_text,
+                "file_b64": file_b64,
+            },
+        },
+        on_conflict="id",
+    )
+
     return {
         "ok": True,
         "resume": {
@@ -211,21 +232,38 @@ async def get_default_resume():
             "SELECT id, filename, file_type, raw_text, created_at FROM resumes WHERE is_default = 1 ORDER BY id DESC LIMIT 1"
         )
         row = await cursor.fetchone()
-        if not row:
-            return {"ok": True, "resume": None}
-        return {
-            "ok": True,
-            "resume": {
-                "id": row["id"],
-                "filename": row["filename"],
-                "file_type": row["file_type"],
-                "char_count": len(row["raw_text"]),
-                "preview": row["raw_text"][:500],
-                "created_at": row["created_at"],
-            },
-        }
+        if row:
+            return {
+                "ok": True,
+                "resume": {
+                    "id": row["id"],
+                    "filename": row["filename"],
+                    "file_type": row["file_type"],
+                    "char_count": len(row["raw_text"]),
+                    "preview": row["raw_text"][:500],
+                    "created_at": row["created_at"],
+                },
+            }
     finally:
         await conn.close()
+
+    if supabase_enabled():
+        rows = await supabase_select("ap_profile", "id=eq.2&select=profile_json,updated_at")
+        if rows and isinstance(rows[0].get("profile_json"), dict):
+            r = rows[0]["profile_json"]
+            raw_text = str(r.get("raw_text") or "")
+            return {
+                "ok": True,
+                "resume": {
+                    "id": 1,
+                    "filename": r.get("filename", "resume.pdf"),
+                    "file_type": r.get("file_type", "pdf"),
+                    "char_count": len(raw_text),
+                    "preview": raw_text[:500],
+                    "created_at": rows[0].get("updated_at"),
+                },
+            }
+    return {"ok": True, "resume": None}
 
 
 @app.get("/api/resume/default/file")
@@ -236,16 +274,35 @@ async def download_default_resume_file():
             "SELECT filename, file_path, file_type FROM resumes WHERE is_default = 1 ORDER BY id DESC LIMIT 1"
         )
         row = await cursor.fetchone()
-        if not row or not Path(row["file_path"]).exists():
-            raise HTTPException(status_code=404, detail="Default resume file not found.")
-        media_type = (
-            "application/pdf"
-            if row["file_type"] == "pdf"
-            else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        )
-        return FileResponse(path=row["file_path"], filename=row["filename"], media_type=media_type)
+        if row and Path(row["file_path"]).exists():
+            media_type = (
+                "application/pdf"
+                if row["file_type"] == "pdf"
+                else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            )
+            return FileResponse(path=row["file_path"], filename=row["filename"], media_type=media_type)
     finally:
         await conn.close()
+
+    if supabase_enabled():
+        rows = await supabase_select("ap_profile", "id=eq.2&select=profile_json")
+        if rows and isinstance(rows[0].get("profile_json"), dict):
+            r = rows[0]["profile_json"]
+            b64 = r.get("file_b64")
+            if b64:
+                ftype = r.get("file_type", "pdf")
+                fname = r.get("filename", f"default_resume.{ftype}")
+                settings.resolved_upload_dir.mkdir(parents=True, exist_ok=True)
+                restored = settings.resolved_upload_dir / f"default_resume.{ftype}"
+                restored.write_bytes(base64.b64decode(b64))
+                media_type = (
+                    "application/pdf"
+                    if ftype == "pdf"
+                    else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                )
+                return FileResponse(path=str(restored), filename=fname, media_type=media_type)
+
+    raise HTTPException(status_code=404, detail="Default resume file not found.")
 
 
 @app.get("/api/profile")

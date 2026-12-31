@@ -459,14 +459,14 @@ export default function App() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={handleAnalyzeJob}
-                    disabled={busy !== null || !resume}
+                    disabled={busy !== null || (!resume && !profile)}
                     className="rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-50 py-1.5 text-xs font-medium"
                   >
                     {busy === "analyze" ? "Scoring..." : "ATS Score"}
                   </button>
                   <button
                     onClick={handleTailorResume}
-                    disabled={busy !== null || !resume}
+                    disabled={busy !== null || (!resume && !profile)}
                     className="rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-50 py-1.5 text-xs font-medium"
                   >
                     {busy === "tailor" ? "Tailoring..." : "Tailor Copy"}
@@ -478,13 +478,22 @@ export default function App() {
                 Open any job posting or right-click a page and choose "ApplyPilot: Capture this job".
               </p>
             )}
-            <button
-              onClick={handleAutofillPage}
-              disabled={busy !== null || !resume}
-              className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 py-2 text-xs font-semibold text-white"
-            >
-              {busy === "autofill" ? "Scanning & Filling..." : "Autofill Application Form"}
-            </button>
+            {!resume && !profile ? (
+              <button
+                onClick={() => setTab("profile")}
+                className="w-full rounded-md bg-amber-600/90 hover:bg-amber-500 py-2 text-xs font-semibold text-white"
+              >
+                Upload Default PDF Resume in Profile →
+              </button>
+            ) : (
+              <button
+                onClick={handleAutofillPage}
+                disabled={busy !== null}
+                className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 py-2 text-xs font-semibold text-white"
+              >
+                {busy === "autofill" ? "Scanning & Filling..." : "Autofill Application Form"}
+              </button>
+            )}
           </section>
 
           {analysis && (
