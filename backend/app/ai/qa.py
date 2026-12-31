@@ -1,5 +1,6 @@
 import json
 import re
+from app.ai.json_utils import parse_json_with_repair
 from app.ai.knowledge import hybrid_retrieve
 from app.ai.router import ai_router
 from app.database.db import get_db
@@ -157,7 +158,7 @@ Profile Contact & Preferences:
         max_tokens=1500,
     )
     try:
-        parsed = _extract_json_block(res.content)
+        parsed = await parse_json_with_repair(res.content)
         return {
             "answer": str(parsed.get("answer") or "").strip(),
             "category": cls["category"],

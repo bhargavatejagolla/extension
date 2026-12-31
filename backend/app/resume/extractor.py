@@ -1,5 +1,4 @@
-import json
-import re
+from app.ai.json_utils import parse_json_with_repair
 from app.ai.router import ai_router
 
 DEFAULT_PROFILE_SCHEMA = {
@@ -75,7 +74,7 @@ Resume text:
         temperature=0.1,
         max_tokens=4000,
     )
-    parsed = _extract_json_block(res.content)
+    parsed = await parse_json_with_repair(res.content)
     merged = {**DEFAULT_PROFILE_SCHEMA, **parsed}
     if "preferences" not in merged or not isinstance(merged["preferences"], dict):
         merged["preferences"] = dict(DEFAULT_PROFILE_SCHEMA["preferences"])

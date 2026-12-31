@@ -6,6 +6,7 @@ import time
 import fitz  # PyMuPDF
 from docx import Document
 
+from app.ai.json_utils import parse_json_with_repair
 from app.ai.router import ai_router
 from app.config import settings
 
@@ -67,7 +68,7 @@ Candidate Profile:
         temperature=0.2,
         max_tokens=4000,
     )
-    tailored = _extract_json_block(res.content)
+    tailored = await parse_json_with_repair(res.content)
 
     merged_resume = {
         "full_name": profile.get("full_name", ""),

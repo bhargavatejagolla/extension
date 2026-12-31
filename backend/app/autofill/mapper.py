@@ -1,20 +1,7 @@
 import json
-import re
+from app.ai.json_utils import parse_json_with_repair
 from app.ai.qa import find_memorized_answer
 from app.ai.router import ai_router
-
-
-def _extract_json_block(text: str) -> dict:
-    cleaned = text.strip()
-    match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, re.DOTALL)
-    if match:
-        cleaned = match.group(1)
-    else:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            cleaned = cleaned[start : end + 1]
-    return json.loads(cleaned)
 
 
 def _deterministic_match(label: str, profile: dict | None) -> str | None:
@@ -117,7 +104,7 @@ Candidate Profile/Resume:
                 temperature=0.15,
                 max_tokens=2500,
             )
-            ai_map = _extract_json_block(res.content)
+            ai_map = await parse_json_with_repair(res.content)
             for fid, val in ai_map.items():
                 if isinstance(val, (str, int, float)) and str(val).strip():
                     filled[str(fid)] = str(val).strip()

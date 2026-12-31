@@ -1,19 +1,6 @@
 import json
-import re
+from app.ai.json_utils import parse_json_with_repair
 from app.ai.router import ai_router
-
-
-def _extract_json_block(text: str) -> dict:
-    cleaned = text.strip()
-    match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, re.DOTALL)
-    if match:
-        cleaned = match.group(1)
-    else:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            cleaned = cleaned[start : end + 1]
-    return json.loads(cleaned)
 
 
 async def analyze_job_match(
@@ -61,7 +48,7 @@ Candidate Profile/Resume:
         temperature=0.1,
         max_tokens=2000,
     )
-    data = _extract_json_block(res.content)
+    data = await parse_json_with_repair(res.content)
     dims = data.get("dimensions") or {}
     return {
         "ats_score": max(0, min(100, int(data.get("ats_score", 0)))),

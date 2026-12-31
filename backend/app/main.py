@@ -146,6 +146,53 @@ async def ai_status():
     }
 
 
+@app.get("/api/ai/diagnostics")
+async def ai_diagnostics():
+    """Safe diagnostic endpoint reporting live provider availability without revealing secrets."""
+    import time
+    import httpx
+
+    results: dict[str, dict] = {}
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        if settings.groq_api_key:
+            t0 = time.perf_counter()
+            try:
+                r = await client.get(
+                    "https://api.groq.com/openai/v1/models",
+                    headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+                )
+                models = [m.get("id") for m in (r.json().get("data") or [])] if r.status_code == 200 else []
+                results["groq"] = {
+                    "ok": r.status_code == 200,
+                    "status": r.status_code,
+                    "latency_ms": int((time.perf_counter() - t0) * 1000),
+                    "configured_model": settings.groq_model,
+                    "model_available": settings.groq_model in models,
+                }
+            except Exception as exc:
+                results["groq"] = {"ok": False, "error": type(exc).__name__}
+        else:
+            results["groq"] = {"ok": False, "error": "not_configured"}
+
+        if settings.openrouter_api_key:
+            t0 = time.perf_counter()
+            try:
+                r = await client.get("https://openrouter.ai/api/v1/models")
+                results["openrouter"] = {
+                    "ok": r.status_code == 200,
+                    "status": r.status_code,
+                    "latency_ms": int((time.perf_counter() - t0) * 1000),
+                    "primary_model": settings.openrouter_primary_model,
+                    "fallback_model": settings.openrouter_fallback_model,
+                }
+            except Exception as exc:
+                results["openrouter"] = {"ok": False, "error": type(exc).__name__}
+        else:
+            results["openrouter"] = {"ok": False, "error": "not_configured"}
+
+    return {"ok": True, "providers": results}
+
+
 @app.post("/api/ai/test")
 async def ai_test(req: AITestRequest):
     try:

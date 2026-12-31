@@ -5,7 +5,7 @@ from app.config import settings
 
 
 class AIRouter:
-    """Routes AI requests across OpenRouter (primary + fallback) and Groq."""
+    """Routes AI requests across OpenRouter (verified free chain) and Groq."""
 
     async def complete(
         self,
@@ -20,16 +20,22 @@ class AIRouter:
 
         if preferred_provider == "groq":
             try:
-                return await call_groq(messages, model=preferred_model, temperature=temperature, max_tokens=max_tokens)
+                return await call_groq(
+                    messages,
+                    model=preferred_model or settings.groq_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
             except AIProviderError as exc:
                 errors.append(str(exc))
 
-        openrouter_models = []
+        openrouter_models: list[str] = []
         if preferred_provider != "groq" and preferred_model:
             openrouter_models.append(preferred_model)
         for candidate in (
             settings.openrouter_primary_model,
             settings.openrouter_fallback_model,
+            "google/gemma-4-26b-a4b-it:free",
             "nvidia/nemotron-3.5-lightning:free",
             "openrouter/free",
         ):
@@ -46,9 +52,14 @@ class AIRouter:
                     errors.append(str(exc))
 
         if settings.groq_api_key and preferred_provider != "groq":
-            groq_models = [settings.groq_model]
-            if "openai/gpt-oss-20b" not in groq_models:
-                groq_models.append("openai/gpt-oss-20b")
+            groq_models: list[str] = []
+            # Skip deprecated llama-3.3-70b-versatile if still set in an old env var
+            if settings.groq_model and settings.groq_model != "llama-3.3-70b-versatile":
+                groq_models.append(settings.groq_model)
+            for candidate in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+                if candidate not in groq_models:
+                    groq_models.append(candidate)
+
             for g_model in groq_models:
                 try:
                     return await call_groq(
