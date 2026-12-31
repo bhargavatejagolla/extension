@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     openrouter_fallback_model: str = "z-ai/glm-5.3:free"
 
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-20b"
 
     supabase_url: str = ""
     supabase_secret_key: str = ""

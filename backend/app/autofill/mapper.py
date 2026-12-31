@@ -27,9 +27,9 @@ def _deterministic_match(label: str, profile: dict | None) -> str | None:
     last_name = " ".join(parts[1:]) if len(parts) > 1 else ""
     prefs = profile.get("preferences") or {}
 
-    if "first name" in l or l == "first":
+    if "first name" in l or "given name" in l or l == "first":
         return first_name or None
-    if "last name" in l or "surname" in l or l == "last":
+    if "last name" in l or "family name" in l or "surname" in l or l == "last":
         return last_name or None
     if "full name" in l or l == "name" or "your name" in l:
         return full_name or None
@@ -111,15 +111,19 @@ Fields:
 Candidate Profile/Resume:
 {candidate_ctx[:5500]}"""
 
-        res = await ai_router.complete(
-            [{"role": "user", "content": prompt}],
-            temperature=0.15,
-            max_tokens=1500,
-        )
-        ai_map = _extract_json_block(res.content)
-        for fid, val in ai_map.items():
-            if isinstance(val, (str, int, float)) and str(val).strip():
-                filled[str(fid)] = str(val).strip()
-                sources[str(fid)] = f"ai:{res.model}"
+        try:
+            res = await ai_router.complete(
+                [{"role": "user", "content": prompt}],
+                temperature=0.15,
+                max_tokens=2500,
+            )
+            ai_map = _extract_json_block(res.content)
+            for fid, val in ai_map.items():
+                if isinstance(val, (str, int, float)) and str(val).strip():
+                    filled[str(fid)] = str(val).strip()
+                    sources[str(fid)] = f"ai:{res.model}"
+        except Exception:
+            # Return deterministic + memorized fields even if AI providers are temporarily rate-limited
+            pass
 
     return {"values": filled, "sources": sources}

@@ -23,4 +23,5 @@ async def call_openrouter(
             "HTTP-Referer": "https://applypilot.local",
             "X-Title": "ApplyPilot AI",
         },
+        extra_payload={"reasoning": {"effort": "low"}},
     )

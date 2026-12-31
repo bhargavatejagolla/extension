@@ -30,6 +30,7 @@ async def call_openai_compatible(
     temperature: float = 0.2,
     max_tokens: int = 1200,
     extra_headers: dict[str, str] | None = None,
+    extra_payload: dict[str, Any] | None = None,
     timeout: float = 45.0,
 ) -> AIResponse:
     if not api_key:
@@ -42,12 +43,14 @@ async def call_openai_compatible(
     if extra_headers:
         headers.update(extra_headers)
 
-    payload = {
+    payload: dict[str, Any] = {
         "model": model,
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if extra_payload:
+        payload.update(extra_payload)
 
     async with httpx.AsyncClient(timeout=timeout) as client:
         try:

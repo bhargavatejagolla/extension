@@ -27,10 +27,14 @@ class AIRouter:
         openrouter_models = []
         if preferred_provider != "groq" and preferred_model:
             openrouter_models.append(preferred_model)
-        if settings.openrouter_primary_model not in openrouter_models:
-            openrouter_models.append(settings.openrouter_primary_model)
-        if settings.openrouter_fallback_model and settings.openrouter_fallback_model not in openrouter_models:
-            openrouter_models.append(settings.openrouter_fallback_model)
+        for candidate in (
+            settings.openrouter_primary_model,
+            settings.openrouter_fallback_model,
+            "nvidia/nemotron-3.5-lightning:free",
+            "openrouter/free",
+        ):
+            if candidate and candidate not in openrouter_models:
+                openrouter_models.append(candidate)
 
         if settings.openrouter_api_key:
             for model in openrouter_models:
@@ -42,10 +46,16 @@ class AIRouter:
                     errors.append(str(exc))
 
         if settings.groq_api_key and preferred_provider != "groq":
-            try:
-                return await call_groq(messages, temperature=temperature, max_tokens=max_tokens)
-            except AIProviderError as exc:
-                errors.append(str(exc))
+            groq_models = [settings.groq_model]
+            if "openai/gpt-oss-20b" not in groq_models:
+                groq_models.append("openai/gpt-oss-20b")
+            for g_model in groq_models:
+                try:
+                    return await call_groq(
+                        messages, model=g_model, temperature=temperature, max_tokens=max_tokens
+                    )
+                except AIProviderError as exc:
+                    errors.append(str(exc))
 
         raise RuntimeError("All configured AI providers failed: " + " | ".join(errors))
 
